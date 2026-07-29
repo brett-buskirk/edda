@@ -16,7 +16,7 @@ For the narrative version see the [README](README.md); for per-command detail in
 | [`new`](#new) | | Create a note | `-l`/`--label`, `-e`/`--edit` |
 | [`edit`](#edit) | | Open a note in `$EDITOR` | |
 | [`add`](#add) | | Append a line to a note | `-t`/`--timestamp`, `-` (stdin), `--` (escape) |
-| [`rm`](#rm) | | Soft-delete a note to `.trash/` | `-f`/`--force` |
+| [`rm`](#rm) | | Soft-delete a note to `.trash/` | `-f`/`--force` (aka `-y`/`--yes`) |
 | [`mv`](#mv) | `rename` | Rename a note — re-slug + retitle | |
 | [`read`](#read) | | Render a note | `--raw`, `--no-pager` |
 | [`list`](#list) | `ls` | List notes, newest first | `-l`/`--label` |
@@ -31,7 +31,8 @@ For the narrative version see the [README](README.md); for per-command detail in
 
 - **Write** commands (`new` `edit` `add` `rm` `mv`) create or change notes — and `rm` only ever
   *soft-deletes* (to `.trash/`). **Read** commands (`read` `list` `search` `path`) never change
-  anything; `labels` reads by default and only writes a note when given `-a`/`-r`.
+  anything; `labels` reads by default and only writes a note when given `-a`/`-r`. `backup` reads the
+  vault and writes only its archive — *outside* the vault — and `init` scaffolds the vault.
 - The grammar is **verb-first**. `edda <note>` with no verb reads the note — but only when a note by
   that name already exists; otherwise you get a clean error and the menu.
 - Running `edda` with no arguments prints the help menu.
@@ -48,8 +49,8 @@ For the narrative version see the [README](README.md); for per-command detail in
   - [`rg`](https://github.com/BurntSushi/ripgrep) speeds up `search` (else `grep -r`).
 - **Offline, always.** No `gh`, no `curl`, no network calls of any kind.
 - **`NO_COLOR`** — set it (`NO_COLOR=1 edda …`) to disable color. Output is also automatically plain
-  when piped or redirected (not a TTY). `read`/`list`/`search`/`path` emit **zero escape codes** when
-  piped, so they compose cleanly downstream.
+  when piped or redirected (not a TTY). `read`/`list`/`labels`/`search`/`path` emit **zero escape
+  codes** when piped, so they compose cleanly downstream.
 - **Two-level help** — `edda help` for the menu, `edda <command> help` (or `-h`/`--help`) for one
   command.
 - **Exit codes** — `0` on success; `1` on error (no vault, missing note, empty/duplicate slug, empty
@@ -168,7 +169,7 @@ edda rm old-draft --force  # skip the prompt
 
 | Option | Effect |
 |--------|--------|
-| `-f`, `--force` | Skip the confirmation prompt. |
+| `-f`, `--force` | Skip the confirmation prompt (aliases: `-y`, `--yes`). |
 
 The confirmation reads `/dev/tty` directly, so a piped/redirected stdin can't silently auto-confirm —
 pass `--force` for that. A second delete of the same name is timestamp-suffixed in `.trash/`, never
@@ -195,8 +196,9 @@ edda rename books-to-read "Reading"    # alias
 
 ### `read`
 
-Render a note — `glow` → `bat` → a minimal built-in render → `cat`, whichever is present. Long notes
-page through `$PAGER`.
+Render a note — `glow` → `bat` → a minimal built-in render → `cat`, whichever is present, written
+straight to the terminal so it colorizes. Long notes are paged (each renderer pages itself, honoring
+`$PAGER` where it can); `--no-pager` skips it.
 
 ```sh
 edda read reading-list          # rendered
@@ -242,7 +244,7 @@ edda labels retro-prep -a urgent -r draft   # add 'urgent', remove 'draft'
 | Option | Effect |
 |--------|--------|
 | `-a`, `--add <label>` | Add a label to the note (repeatable). |
-| `-r`, `--remove <label>` | Remove a label from the note (repeatable). |
+| `-r`, `--remove <label>` | Remove a label from the note (repeatable; also `--rm`). |
 
 Labels are slugified; adding a duplicate or removing an absent label is a no-op, and editing bumps the
 note's `updated:`.
@@ -377,6 +379,9 @@ edda search "postgres"
 # Open a note in your editor by path, or feed it to another tool
 vim "$(edda path todo)"
 pandoc "$(edda path essay)" -o essay.pdf
+
+# Snapshot the whole vault into a synced folder (offline; your sync tool uploads it)
+edda backup ~/Drive/edda-backups/
 
 # Plain output for a pipe or a log (no color, zero escapes)
 NO_COLOR=1 edda list
