@@ -24,13 +24,17 @@ focused PR._
 - [x] **v0.5.0 — `backup`** · archive the vault to a timestamped `.tar.gz` (dir / file / stdout).
   Stays offline — edda makes the archive; the upload is delegated (a synced folder, `rclone`, cron).
 
+- [x] **v0.6.0 — `completion`** · `edda completion bash` prints a tab-completion script (commands,
+  note names, labels, options) to source from `~/.bashrc`; edda installs nothing itself.
+
 ## Next
 - [ ] **`open`** · hand a note to the OS opener (respecting the offline, editor-delegation posture).
 
 ## Maybe someday (nice-to-have, not planned)
 - `daily` / `template` — scaffold a note from a template or a dated journal entry.
 - `export` — render a note (or the vault) to HTML/PDF via an external renderer, still offline.
-- Links & backlinks between notes (`[[wikilink]]`-style), and a `path`-driven completion helper.
+- Links & backlinks between notes (`[[wikilink]]`-style).
+- Completion for `zsh` / `fish` (bash ships in v0.6.0).
 
 ## Out of scope (by design)
 These aren't backlog — they're deliberately not what edda is for.

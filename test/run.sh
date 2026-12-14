@@ -453,6 +453,67 @@ t_backup(){
 
 # ── run everything ───────────────────────────────────────────────────────────────
 printf '\nedda test harness — %s\n\n' "$EDDA"
+# complete <words…> — run the generated completion the way bash would for that
+# command line (the last word is the one under the cursor; pass "" for a fresh
+# Tab) and print the candidates, space-joined. Runs in a subshell so the sourced
+# function and COMP_* state never leak into the harness.
+complete_for(){
+  (
+    # shellcheck disable=SC1090
+    source <("$EDDA" completion bash)
+    COMP_WORDS=("$EDDA" "$@"); COMP_CWORD=$#
+    _edda
+    printf '%s' "${COMPREPLY[*]:-}"
+  )
+}
+
+t_completion(){
+  fresh; "$EDDA" init >/dev/null
+  "$EDDA" new -l work "Reading List" >/dev/null
+  "$EDDA" new -l home "Recipes" >/dev/null
+  "$EDDA" new "Todo" >/dev/null
+
+  assert_eq "completion notes lists slugs, one per line" "reading-list recipes todo" \
+    "$("$EDDA" completion notes | tr '\n' ' ' | sed 's/ $//')"
+  assert_eq "completion labels lists labels in use" "home work" \
+    "$("$EDDA" completion labels | tr '\n' ' ' | sed 's/ $//')"
+  assert_no_esc "completion output carries no escapes" "$("$EDDA" completion bash; "$EDDA" completion notes)"
+
+  assert_eq "edit <Tab> offers every note" "reading-list recipes todo" "$(complete_for edit "")"
+  assert_eq "read re<Tab> narrows by prefix" "reading-list recipes" "$(complete_for read re)"
+  assert_eq "a second positional is not a note (mv's new name)" "" "$(complete_for mv todo "")"
+  assert_eq "rm -f <Tab> still offers notes" "reading-list recipes todo" "$(complete_for rm -f "")"
+  assert_eq "list -l <Tab> offers labels" "home work" "$(complete_for list -l "")"
+  assert_eq "labels <note> -a <Tab> offers labels" "home work" "$(complete_for labels todo -a "")"
+  assert_eq "read --<Tab> offers its options" "--raw --no-pager" "$(complete_for read --)"
+  local first; first="$(complete_for "")"
+  assert_contains "first word offers verbs" " $first " " edit "
+  assert_contains "first word offers notes too (bareword fast-path)" " $first " " todo "
+  assert_eq "search <Tab> offers nothing" "" "$(complete_for search "")"
+
+  # The trash is not the vault: a soft-deleted note must stop completing.
+  "$EDDA" rm --force todo >/dev/null
+  assert_eq "a trashed note no longer completes" "reading-list recipes" "$(complete_for edit "")"
+
+  # compgen -W shell-expands its word list, so a hand-made file or label outside the
+  # slug alphabet must never be offered — otherwise pressing Tab could run it.
+  local canary; canary="$(mkd)/ran"
+  : > "$EDDA_VAULT/\$(touch $(basename "$canary")).md"
+  # shellcheck disable=SC2016  # the unexpanded $(…) is the point
+  printf -- '---\ntitle: x\nlabels: [ok, $(touch %s)]\n---\n' "$canary" > "$EDDA_VAULT/odd.md"
+  ( cd "$(dirname "$canary")" && complete_for edit "" >/dev/null; complete_for list -l "" >/dev/null )
+  if [ -e "$canary" ]; then fail "completion never executes vault content"; else pass "completion never executes vault content"; fi
+  assert_missing "an out-of-alphabet filename is not offered" "$("$EDDA" completion notes)" 'touch'
+
+  # No vault: Tab must stay silent, not print an error into the prompt.
+  EDDA_VAULT="$(mkd)/absent"; export EDDA_VAULT
+  local out rc; out="$("$EDDA" completion notes 2>&1)"; rc=$?
+  assert_eq "no vault: completion notes is silent" "" "$out"
+  assert_rc "no vault: completion notes is rc 0" 0 "$rc"
+  "$EDDA" completion fish >/dev/null 2>&1; rc=$?
+  assert_rc "an unsupported shell is rc 1" 1 "$rc"
+}
+
 [ -x "$EDDA" ] || { printf 'edda not executable at %s\n' "$EDDA" >&2; exit 2; }
 
 t_init
@@ -473,6 +534,7 @@ t_search_grep_fallback
 t_path
 t_bareword
 t_backup
+t_completion
 t_pipe_safety
 t_ladder
 

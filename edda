@@ -21,7 +21,7 @@
 # shellcheck disable=SC2059  # color vars are fixed ANSI codes, deliberately embedded in format strings
 set -uo pipefail
 
-VERSION="0.5.0"
+VERSION="0.6.0"
 
 # ── configuration — env  >  config file  >  default vault ─────────────────────
 # The muninn ladder: capture the EDDA_VAULT env override *before* sourcing the
@@ -767,6 +767,98 @@ cmd_backup(){
   fi
 }
 
+# ── completion — print a shell-completion script; edda installs nothing itself ──
+# 'completion bash' emits the script on stdout and the user sources it from their own
+# shell rc — edda writes nothing outside the vault. 'completion notes' / 'labels' are
+# the plain one-per-line feeds that script calls back into, so the vault is resolved
+# by edda's own env > config > default ladder rather than re-derived in the shell.
+cmd_completion(){
+  is_help "${1:-}" && { help_completion; return 0; }
+  case "${1:-}" in
+    bash)   completion_bash;;
+    notes)  completion_words notes;;
+    labels) completion_words labels;;
+    "")     help_completion;;
+    *)
+      printf "\n  ${R}unsupported:${X} ${BD}%s${X}\n" "$1" >&2
+      note "edda ships bash completion:  edda completion bash" >&2
+      printf "\n" >&2; return 1;;
+  esac
+}
+
+# completion_words notes|labels — slugs (or labels in use), one per line, plain. Silent
+# when there is no vault: a Tab press must never print an error into the prompt. Only
+# names in the slug alphabet are emitted — the completion script hands this list to
+# 'compgen -W', which shell-expands its words, so a hand-made file called '$(…).md'
+# must never reach it.
+completion_words(){
+  [ -d "$VAULT" ] || return 0
+  local f w
+  shopt -s nullglob
+  for f in "$VAULT"/*.md; do
+    # note_labels ends without a newline — add one, or two notes' labels run together.
+    if [ "$1" = notes ]; then basename "$f" .md; else { note_labels "$f"; printf '\n'; } | tr ' ' '\n'; fi
+  done | sort -u | while IFS= read -r w; do
+    case "$w" in ""|*[!a-z0-9-]*) continue;; esac
+    printf '%s\n' "$w"
+  done
+  shopt -u nullglob
+}
+
+# The script itself. Plain bash — no bash-completion package needed. It calls back
+# into whichever edda was typed (COMP_WORDS[0]), so it follows a renamed or relocated
+# copy. Quoted heredoc: nothing below is expanded here.
+completion_bash(){
+  cat <<'EDDA_COMPLETION'
+# edda bash completion — load it from ~/.bashrc with:  source <(edda completion bash)
+_edda(){
+  local cur="${COMP_WORDS[COMP_CWORD]}" prev="${COMP_WORDS[COMP_CWORD-1]}"
+  local bin="${COMP_WORDS[0]}" verb="${COMP_WORDS[1]:-}" words="" i npos=0
+  COMPREPLY=()
+
+  # Positional words already typed after the verb (options don't count).
+  for ((i=2; i<COMP_CWORD; i++)); do
+    case "${COMP_WORDS[i]}" in -*) ;; *) npos=$((npos+1));; esac
+  done
+
+  if [ "$COMP_CWORD" -eq 1 ]; then
+    # Verbs, plus note names — a bare 'edda <note>' reads that note.
+    words="new edit add rm mv rename read list ls labels search path backup init completion help version"
+    words="$words $("$bin" completion notes 2>/dev/null)"
+  else
+    case "$prev" in
+      -l|--label|-a|--add|-r|--remove)
+        words="$("$bin" completion labels 2>/dev/null)";;
+      *)
+        case "$verb" in
+          edit|path|mv|rename) [ "$npos" -eq 0 ] && words="$("$bin" completion notes 2>/dev/null)";;
+          read)   case "$cur" in -*) words="--raw --no-pager";;
+                  *) [ "$npos" -eq 0 ] && words="$("$bin" completion notes 2>/dev/null)";; esac;;
+          add)    case "$cur" in -*) words="-t --timestamp";;
+                  *) [ "$npos" -eq 0 ] && words="$("$bin" completion notes 2>/dev/null)";; esac;;
+          rm)     case "$cur" in -*) words="-f --force";;
+                  *) [ "$npos" -eq 0 ] && words="$("$bin" completion notes 2>/dev/null)";; esac;;
+          labels|label)
+                  case "$cur" in -*) words="-a --add -r --remove";;
+                  *) [ "$npos" -eq 0 ] && words="$("$bin" completion notes 2>/dev/null)";; esac;;
+          list|ls)
+                  case "$cur" in -*) words="-l --label";;
+                  *) [ "$npos" -eq 0 ] && words="$("$bin" completion labels 2>/dev/null)";; esac;;
+          new)    case "$cur" in -*) words="-l --label -e --edit";; esac;;
+          init)   case "$cur" in -*) words="-f --force";; esac;;
+          completion) [ "$npos" -eq 0 ] && words="bash";;
+          backup|archive) compopt -o default 2>/dev/null;;   # a destination: complete paths
+        esac;;
+    esac
+  fi
+
+  [ -n "$words" ] && mapfile -t COMPREPLY < <(compgen -W "$words" -- "$cur")
+  return 0
+}
+complete -F _edda edda
+EDDA_COMPLETION
+}
+
 # ── per-command help ──────────────────────────────────────────────────────────
 help_init(){
   printf "\n  ${BD}edda init${X} [--force]\n\n"
@@ -872,6 +964,16 @@ help_backup(){
 }
 
 # ── help — the menu ────────────────────────────────────────────────────────────
+help_completion(){
+  printf "\n  ${BD}edda completion${X} bash\n\n"
+  printf "  Print a bash completion script. edda installs nothing — load it from your ${BD}~/.bashrc${X}:\n\n"
+  printf "    ${C}source <(edda completion bash)${X}\n\n"
+  printf "  Then Tab completes commands, note names ${DIM}(edit · read · add · rm · mv · path · labels,\n"
+  printf "  and the bare 'edda <note>' fast-path)${X}, labels ${DIM}(after -l / -a / -r, and for list)${X},\n"
+  printf "  and each command's options.\n\n"
+  printf "  ${BD}edda completion notes${X} ${DIM}·${X} ${BD}labels${X}   the plain one-per-line lists the script reads\n"
+  printf "  ${DIM}(handy in your own scripts too).${X}\n\n"
+}
 cmd_help(){
   printf "\n  ${BD}edda${X} ${DIM}— a pocket vault for markdown notes · v%s${X}\n\n" "$VERSION"
   printf "  ${DIM}write${X}\n"
@@ -889,6 +991,7 @@ cmd_help(){
   printf "  ${DIM}setup${X}\n"
   printf "    ${BD}init${X}                      scaffold the vault + a starter config\n"
   printf "    ${BD}backup${X} [dest]             archive the vault to a .tar.gz ${DIM}(offline; you upload it)${X}\n"
+  printf "    ${BD}completion${X} bash           print a bash tab-completion script ${DIM}(notes, labels, verbs)${X}\n"
   printf "    ${BD}help${X} ${DIM}·${X} ${BD}version${X}          this menu · the version\n\n"
   printf "  ${DIM}fast-path:${X} ${BD}edda <note>${X} ${DIM}with no verb reads that note, when one by that name exists.${X}\n"
   printf "  ${DIM}vault:${X} ${C}%s${X}\n" "$VAULT"
@@ -909,6 +1012,7 @@ case "${1:-}" in
   labels|label)           shift; cmd_labels "$@";;
   backup|archive)         shift; cmd_backup "$@";;
   init)                   shift; cmd_init "$@";;
+  completion)             shift; cmd_completion "$@";;
   help|-h|--help)         cmd_help;;
   version|-V|--version)   printf "edda %s\n" "$VERSION";;
   "")                     cmd_help;;
