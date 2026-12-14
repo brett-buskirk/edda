@@ -6,6 +6,19 @@ All notable changes to edda are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-14
+
+### Added
+- **`completion`** — `edda completion bash` prints a bash tab-completion script; load it with
+  `source <(edda completion bash)` in `~/.bashrc`. Tab then completes commands, **note names** (for
+  `edit` / `read` / `add` / `rm` / `mv` / `path` / `labels`, and the bareword fast-path), **labels**
+  (after `-l` / `-a` / `-r`, and for `list`), and each command's options. edda installs nothing —
+  it prints the script and you source it, so nothing is written outside the vault. The script
+  calls back into `edda completion notes` / `labels` (plain, one per line — usable in your own
+  scripts), which emit only names in the slug alphabet so a hand-made file can't smuggle shell
+  syntax into the completion. Plain bash; no `bash-completion` package needed. Ships with harness
+  tests, including the no-vault-is-silent and never-executes-vault-content cases.
+
 ## [0.5.0] — 2026-07-18
 
 ### Added

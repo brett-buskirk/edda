@@ -100,7 +100,9 @@ top→bottom:
   · `cmd_search` · `cmd_path` · `cmd_rm` (+ `confirm`, vegtam's `/dev/tty` gate — the soft-delete:
   `mv` into `.trash/`, never a hard delete) · `cmd_mv` (rename: re-slug the file + sync `title:`,
   never clobbering a different note) · `cmd_backup` (tar.gz the vault to a dir/file/stdout — the one
-  write *outside* the vault; refuses to write *into* it; no network, the upload is delegated). Each
+  write *outside* the vault; refuses to write *into* it; no network, the upload is delegated) ·
+  `cmd_completion` (+ `completion_bash`, the emitted script, and `completion_words`, the plain
+  notes/labels feed it calls back into — prints to stdout only, installs nothing). Each
   guards `is_help` first, then a while-loop `case` parses args; note-touching commands call
   `ensure_vault`.
 - **`help_*` block** then **`cmd_help`** — two-level help (`edda help`, `edda <cmd> help`).
@@ -108,10 +110,11 @@ top→bottom:
   arm** (reads a note only when one by that name exists, else a clean error + the menu).
 
 Surface: **`new` · `edit` · `add` · `rm` · `mv`/`rename` · `read` · `list`/`ls` · `labels`/`label` ·
-`search`/`grep` · `path` · `backup`/`archive` · `init`**, plus `help` / `version`. `rm` (v0.2.0)
+`search`/`grep` · `path` · `backup`/`archive` · `completion` · `init`**, plus `help` / `version`. `rm` (v0.2.0)
 soft-deletes to `.trash/` — the contract above; `labels` (v0.3.0) lists usage counts and edits a
 note's tags in place; `mv` (v0.4.0) re-slugs a note and syncs its `title:`; `backup` (v0.5.0)
-archives the vault offline and delegates the upload. Still **ROADMAP**: `open`, `export`, `daily`,
+archives the vault offline and delegates the upload; `completion` (v0.6.0) prints a bash
+tab-completion script the user sources themselves. Still **ROADMAP**: `open`, `export`, `daily`,
 `template`, links/backlinks.
 
 **A note on `add` and dash-leading text.** Every `cmd_*` treats a `-*` token as an option (the house
@@ -156,6 +159,10 @@ reads only the leading block.
   with `{ : < /dev/tty; }`, never leave `reply` unset under `set -u`. That's `rm`'s safety gate.
 - **`add -` (stdin) must detect a pipe.** Guard the stdin read so it doesn't block on an interactive
   tty when nothing is piped in.
+- **Completion words are shell-expanded.** The emitted script feeds note names and labels to
+  `compgen -W`, which expands its word list — so `completion_words` emits **only** names in the slug
+  alphabet. Never loosen that filter; a hand-made `$(…).md` in the vault would otherwise run on Tab.
+  And it must stay **silent with no vault** — an error there prints into the user's prompt.
 - **shellcheck `SC2059`** (vars in a printf format string) is disabled file-level on purpose — the
   color-escapes-in-format idiom, matching the pack. Keep the script otherwise shellcheck-clean.
 
@@ -172,8 +179,8 @@ reads only the leading block.
 
 ## Status
 
-**v0.5.0 — v1 surface + `rm` + `labels` + `mv` + `backup`, shipped.** The `edda` script implements
-`init`/`new`/`edit`/`add`/`rm`/`mv`/`read`/`list`/`labels`/`search`/`path`/`backup` + `help`/`version`
+**v0.6.0 — v1 surface + `rm` + `labels` + `mv` + `backup` + `completion`, shipped.** The `edda` script implements
+`init`/`new`/`edit`/`add`/`rm`/`mv`/`read`/`list`/`labels`/`search`/`path`/`backup`/`completion` + `help`/`version`
 behind the locked decisions above; `bash -n` + `shellcheck` clean. `rm` soft-deletes to `.trash/` via
 the `confirm()` `/dev/tty` gate (or `--force`), never a hard delete; `labels` lists vault-wide usage
 counts and edits a note's tags in place; `mv`/`rename` re-slugs a note and syncs its `title:`, never
@@ -181,7 +188,7 @@ clobbering; `backup` archives the vault to a `.tar.gz` (dir/file/stdout) and sta
 upload is delegated (see invariant #1's carve-out for the one write outside the vault). CI runs
 `.github/workflows/shellcheck.yml`
 (the `bash -n` + `shellcheck` gate) and `.github/workflows/test.yml` (the `test/run.sh` throwaway-
-vault harness, 101 assertions). AgentGate still wired (`scope` → warning, `secrets` +
+vault harness, 120 assertions). AgentGate still wired (`scope` → warning, `secrets` +
 `dangerous_patterns` → error); edda's own code trips none of the default denylist patterns. **Do
 not spell those code tokens out in a committed file** — the rule scans added diff lines including
 prose, so naming them here would block the PR (the estate-manual quirk). Adding CI workflows also

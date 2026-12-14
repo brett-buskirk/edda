@@ -50,6 +50,12 @@ chmod +x ~/.local/bin/edda
 edda init
 ```
 
+Optional — **tab completion** for commands, note names, and labels (bash). Add this to `~/.bashrc`:
+
+```sh
+source <(edda completion bash)
+```
+
 **Requires** `bash` and **GNU** coreutils — the timestamps use GNU `date` (`-d`, `%:z`). Linux and
 WSL/Git Bash on Windows have these built in; on macOS, install GNU coreutils (`brew install
 coreutils`) and put them on your `PATH`. Everything else is optional and degrades gracefully:
@@ -229,9 +235,9 @@ untouched.
 
 ## Status
 
-**v0.5.0** — the v1 verb surface (`new` · `edit` · `add` · `read` · `list` · `search` · `path` ·
+**v0.6.0** — the v1 verb surface (`new` · `edit` · `add` · `read` · `list` · `search` · `path` ·
 `init`) plus `rm` (soft-delete to `.trash/`), `labels` (view/edit tags), `mv`/`rename` (re-slug +
-retitle), and `backup` (offline `.tar.gz` snapshots), two-level help, a pipe-safe palette, and
+retitle), `backup` (offline `.tar.gz` snapshots), and `completion` (bash tab completion), two-level help, a pipe-safe palette, and
 `shellcheck`- and test-gated CI, in one self-contained script. See [ROADMAP.md](ROADMAP.md) for
 what's next (`open`, and more) and [CHANGELOG.md](CHANGELOG.md) for the record.
 

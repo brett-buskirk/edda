@@ -25,6 +25,7 @@ For the narrative version see the [README](README.md); for per-command detail in
 | [`path`](#path) | | Print a note's file path | |
 | [`backup`](#backup) | `archive` | Archive the vault to a `.tar.gz` (offline) | *(dest: dir / file / `-`)* |
 | [`init`](#init) | | Scaffold the vault + a starter config | `-f`/`--force` |
+| [`completion`](#completion) | | Print a bash tab-completion script | *(`bash`; also `notes` / `labels`)* |
 | [`<note>`](#the-bareword-fast-path) | | *(no verb)* read a note by that name | |
 | [`help`](#help--version) | `-h`, `--help` | The command menu | |
 | `version` | `-V`, `--version` | Print the version | |
@@ -328,6 +329,30 @@ directory. Upload recipes:
 edda backup - | rclone rcat gdrive:edda-backups/vault-$(date +%F).tar.gz
 edda backup ~/backups/ && rclone copy ~/backups/ gdrive:edda-backups/
 # nightly cron: 0 2 * * *  edda backup "$HOME/Google Drive/edda-backups/"
+```
+
+### `completion`
+
+Print a bash tab-completion script. edda installs nothing — you load it from `~/.bashrc`:
+
+```sh
+source <(edda completion bash)
+```
+
+| Pressing Tab after… | Completes |
+|---------------------|-----------|
+| `edda ` | commands, and note names (the bareword fast-path) |
+| `edit` · `read` · `add` · `rm` · `mv` · `path` · `labels` | note names |
+| `-l` / `-a` / `-r`, or `list` | labels in use |
+| a `-` | that command's options |
+| `backup` | file paths |
+
+Plain bash — no `bash-completion` package needed. Notes created or trashed show up immediately;
+the script asks edda each time, so it follows `EDDA_VAULT` and your config.
+
+```sh
+edda completion notes     # every note name, one per line (plain — good for scripts)
+edda completion labels    # every label in use, one per line
 ```
 
 ### The bareword fast-path
