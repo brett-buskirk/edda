@@ -137,6 +137,12 @@ edda edit reading-list
 
 A multi-word `$EDITOR` (e.g. `code --wait`, `emacsclient -t`) is split into its command + flags.
 
+**Shell aliases don't apply.** `edda` is a script, and aliases exist only in your interactive shell —
+so with `alias vim='nvim'` and `EDITOR=vim`, `edit` launches the *real* `vim` on your `PATH`, not
+Neovim. If the editor that opens isn't the one you expected (an older build, plugin version
+warnings), name the actual binary: `export EDITOR=nvim`. `git commit` and `crontab -e` resolve
+`$EDITOR` the same way.
+
 ### `add`
 
 Append a line to a note.
