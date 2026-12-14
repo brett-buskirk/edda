@@ -23,6 +23,9 @@ fresh(){
   EDDA_VAULT="$(mkd)"; export EDDA_VAULT
   EDDA_CONFIG="$(mkd)/config"; export EDDA_CONFIG
   unset XDG_DATA_HOME XDG_CONFIG_HOME
+  # $VISUAL outranks $EDITOR, and the edit tests set only EDITOR — an inherited VISUAL
+  # would open the developer's real editor and hang the run.
+  unset VISUAL EDITOR
 }
 
 pass(){ PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
